@@ -1,12 +1,17 @@
 package com.xplore.mobile
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -248,16 +253,42 @@ class AppState(val activity: MainActivity, val prefs: Prefs) {
         val skipped = items.size - files.size
         if (skipped > 0) say("已跳过 $skipped 个文件夹（暂不支持下载文件夹）")
         if (files.isEmpty()) return
-        val dir = downloadDir()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Android 10+：先下载到应用专属临时目录，完成后通过 MediaStore 发布到公共 Download/Xplore
+            val dir = tempDownloadDir()
+            if (dir == null) {
+                say("无法创建下载临时目录，请检查存储空间")
+                return
+            }
+            files.forEach { e ->
+                TransferManager.enqueueDownload(device, e, File(dir, e.name), publishToDownloads = true)
+            }
+            say("已加入下载队列：${files.size} 项（保存到 Download/Xplore）")
+            return
+        }
+
+        // Android 9 及以下：直接写入公共 Download/Xplore，需要存储读写权限
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            ContextCompat.checkSelfPermission(activity, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                activity,
+                arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE),
+                100
+            )
+            say("需要存储权限才能保存到 Download/Xplore，请授权后重试")
+            return
+        }
+        val dir = publicDownloadDir()
         if (dir == null) {
-            say("无法创建下载目录，请检查存储权限")
+            say("无法写入 Download/Xplore，请检查存储权限或存储空间")
             return
         }
         files.forEach { e ->
-            val dest = File(dir, e.name)
-            TransferManager.enqueueDownload(device, e, dest)
+            TransferManager.enqueueDownload(device, e, File(dir, e.name))
         }
-        say("已加入下载队列：${files.size} 项")
+        say("已加入下载队列：${files.size} 项（保存到 Download/Xplore）")
     }
 
     fun delete(items: List<XEntry>) {
@@ -347,11 +378,22 @@ class AppState(val activity: MainActivity, val prefs: Prefs) {
         }
     }
 
-    private fun downloadDir(): File? {
+    /** Android 9 及以下：公共 Download/Xplore 目录 */
+    private fun publicDownloadDir(): File? {
         return try {
             val pub = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Xplore")
-            if ((pub.exists() || pub.mkdirs()) && pub.canWrite()) pub
-            else File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Xplore").also { it.mkdirs() }
+            if ((pub.exists() || pub.mkdirs()) && pub.canWrite()) pub else null
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Android 10+：应用专属下载中转目录（无需权限），完成后由 MediaStore 发布到公共 Download/Xplore */
+    private fun tempDownloadDir(): File? {
+        return try {
+            val base = activity.getExternalFilesDir(null) ?: activity.filesDir
+            val dir = File(base, "download_tmp")
+            if (dir.exists() || dir.mkdirs()) dir else null
         } catch (_: Throwable) {
             null
         }

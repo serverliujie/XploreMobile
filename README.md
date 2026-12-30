@@ -10,7 +10,7 @@ Kotlin + Jetpack Compose + OkHttp，直连 X-plore 的私有 HTTP+JSON 接口，
 - **文件浏览**：存储卷（Home）→ 目录列表，面包屑逐级跳转、当前目录搜索、隐藏文件开关、名称/时间排序、刷新；进入下一层目录自动回到顶部
 - **批量操作**：多选后批量下载 / 删除
 - **上传 / 新建文件夹**：底部悬浮 `＋` 菜单，「上传文件」（系统文件选择器，多选）与「新建文件夹」
-- **下载到手机**：`Download/Xplore/`（即 `/sdcard/Download/Xplore/`，无外部存储写权限时退回 `Android/data/com.xplore.mobile/files/Download/Xplore/`），保留原文件名，`.part` 临时文件 + `Range` 断点续传，失败自动重下，前台服务保活并显示进度通知，传输完成不跳页
+- **下载到手机**：统一保存到 `Download/Xplore/`（即 `/sdcard/Download/Xplore/`，保留原文件名）。Android 10+ 先下载到应用专属临时目录再通过 MediaStore 发布到公共目录（无需存储权限）；Android 9 及以下直接写入并申请存储读写权限。支持 `.part` 临时文件 + `Range` 断点续传，失败自动重下，前台服务保活并显示进度通知，传输完成不跳页
 - **传输中心**：进行中 / 已完成，可取消进行中任务，已完成支持单条「清除」与「清除列表」，失败原因友好提示
 - **音频试听**：点击音频文件即出现底部迷你播放条，支持播放/暂停、拖动进度、关闭；离开当前页面继续播放
 - **设备管理**：保存多个设备、切换、删除（最后一个保留）、访问密码（MD5 哈希）、测试连接
@@ -29,9 +29,9 @@ Kotlin + Jetpack Compose + OkHttp，直连 X-plore 的私有 HTTP+JSON 接口，
 
 ## 下载安装
 
-- 仓库内已附带编译好的 Debug APK：[`apk/xplore-mobile-1.0-debug.apk`](apk/xplore-mobile-1.0-debug.apk)
+- 仓库内已附带编译好的 Debug APK：[`apk/xplore-mobile-1.1-debug.apk`](apk/xplore-mobile-1.1-debug.apk)（版本 `1.1`，versionCode `2`）
 - 也可以在 [Releases](https://github.com/serverliujie/XploreMobile/releases) 页下载
-- 系统要求：Android 5.0+（`minSdk 21`，`targetSdk 28`），仅使用局域网明文 HTTP
+- 系统要求：Android 5.0+（`minSdk 21`，`targetSdk 30`），仅使用局域网明文 HTTP
 - 使用：打开 App → 在「设备」页填写运行 X-plore 的设备 IP 与端口（默认 `1111`），或点右上角放大镜扫描同网段 → 连接成功后进入「文件」页
 
 ## 服务端 X-plore 版本（重要）
@@ -105,6 +105,7 @@ app/src/main/java/com/xplore/mobile/
 ├── TransferManager.kt   传输队列（单线程 + 前台服务 + 断点续传）
 ├── TransferService.kt   前台服务与进度通知
 ├── AudioPlayer.kt       音频试听（MediaPlayer 流式播放）
+├── DownloadsPublisher.kt  Android 10+ 下载完成后的 MediaStore 发布（写入公共 Download/Xplore）
 ├── LanScanner.kt        局域网扫描（私网网段枚举 + 并发探测）
 ├── Model.kt             数据模型
 ├── Prefs.kt             设备配置持久化（SharedPreferences）

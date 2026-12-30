@@ -1,6 +1,7 @@
 package com.xplore.mobile
 
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -52,7 +53,9 @@ object TransferManager {
         val sourceFile: File? = null,
         val entry: XEntry? = null,
         val destFile: File? = null,
-        val fs: String? = null
+        val fs: String? = null,
+        /** true 表示 destFile 只是应用专属中转文件，下载完成后需通过 MediaStore 发布到公共 Download/Xplore */
+        val publishToDownloads: Boolean = false
     )
 
     private class Throttle {
@@ -82,7 +85,12 @@ object TransferManager {
         pump()
     }
 
-    fun enqueueDownload(device: DeviceConfig, entry: XEntry, destFile: File) {
+    fun enqueueDownload(
+        device: DeviceConfig,
+        entry: XEntry,
+        destFile: File,
+        publishToDownloads: Boolean = false
+    ) {
         destFile.parentFile?.mkdirs()
         val part = File(destFile.parentFile, destFile.name + ".part")
         val startAt = if (part.exists()) part.length() else 0L
@@ -94,7 +102,7 @@ object TransferManager {
             doneBytes = startAt,
             resumeSupported = true
         )
-        queue.add(Work(device, task, entry = entry, destFile = destFile))
+        queue.add(Work(device, task, entry = entry, destFile = destFile, publishToDownloads = publishToDownloads))
         setTask(task)
         notifyListener(task, force = true)
         ensureService()
@@ -256,30 +264,53 @@ object TransferManager {
                         notifyListener(t, force = false)
                     }
                 }
-                val total: Long = try {
-                    api.downloadToFile(entry, part, startAt, progress)
-                } catch (e: HttpStatusException) {
-                    if (e.code == 416 && startAt > 0) {
-                        // 本地残留的 .part 比远端文件还大，丢弃后从头重下
-                        part.delete()
-                        t = t.copy(doneBytes = 0, totalBytes = entry.size)
-                        setTask(t)
-                        api.downloadToFile(entry, part, 0, progress)
-                    } else {
-                        throw e
+                val total: Long = if (entry.size > 0 && startAt == entry.size) {
+                    // 本地临时文件已经完整（例如上次已下载完但发布到公共目录失败），直接进入保存步骤
+                    startAt
+                } else {
+                    try {
+                        api.downloadToFile(entry, part, startAt, progress)
+                    } catch (e: HttpStatusException) {
+                        if (e.code == 416 && startAt > 0) {
+                            // 本地残留的 .part 比远端文件还大，丢弃后从头重下
+                            part.delete()
+                            t = t.copy(doneBytes = 0, totalBytes = entry.size)
+                            setTask(t)
+                            api.downloadToFile(entry, part, 0, progress)
+                        } else {
+                            throw e
+                        }
                     }
                 }
                 if (!part.exists()) throw IOException("下载文件写入失败")
                 if (total == 0L && entry.size > 0L) throw IOException("服务端返回了空文件")
-                if (dest.exists()) dest.delete()
-                if (!part.renameTo(dest)) {
+                val finishedBytes = if (t.totalBytes > 0) t.totalBytes else part.length()
+                if (work.publishToDownloads && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    // Android 10+：通过 MediaStore 发布到公共 Download/Xplore/（无需存储权限）
+                    DownloadsPublisher.publishToDownloads(entry.name, entry.mime, part)
+                    part.delete()
+                    if (dest.exists()) dest.delete()
+                } else {
+                    // Android 9 及以下：直接落到公共 Download/Xplore/，并通知媒体库刷新
+                    if (dest.exists()) dest.delete()
+                    if (!part.renameTo(dest)) {
+                        try {
+                            part.copyTo(dest, overwrite = true)
+                        } finally {
+                            part.delete()
+                        }
+                    }
                     try {
-                        part.copyTo(dest, overwrite = true)
-                    } finally {
-                        part.delete()
+                        MediaScannerConnection.scanFile(
+                            App.instance,
+                            arrayOf(dest.absolutePath),
+                            arrayOf(entry.mime),
+                            null
+                        )
+                    } catch (_: Throwable) {
                     }
                 }
-                t = t.copy(doneBytes = if (t.totalBytes > 0) t.totalBytes else dest.length())
+                t = t.copy(doneBytes = finishedBytes)
             }
             t = t.copy(state = TransferTask.STATE_DONE, error = null)
             setTask(t)

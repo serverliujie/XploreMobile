@@ -10,9 +10,10 @@ android {
     defaultConfig {
         applicationId 'com.xplore.mobile'
         minSdk 21
-        targetSdk 28
-        versionCode 1
-        versionName '1.0'
+        // Android 10+ 使用分区存储（MediaStore 写入公共 Download/Xplore），Android 9 及以下走传统文件路径
+        targetSdk 30
+        versionCode 2
+        versionName '1.1'
     }
 
     compileOptions {

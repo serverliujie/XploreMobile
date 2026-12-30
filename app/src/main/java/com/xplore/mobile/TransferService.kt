@@ -3,6 +3,7 @@ package com.xplore.mobile
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
@@ -36,7 +37,8 @@ class TransferService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val ch = NotificationChannel(channelId, "文件传输", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(ch)
         }
     }
 
@@ -74,7 +76,7 @@ class TransferService : Service() {
             stopSelf()
             return
         }
-        val nm = getSystemService(NotificationManager::class.java)
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         try {
             nm.notify(notifyId, buildNotification(task))
         } catch (_: Throwable) {

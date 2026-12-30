@@ -34,6 +34,33 @@ Kotlin + Jetpack Compose + OkHttp，直连 X-plore 的私有 HTTP+JSON 接口，
 - 系统要求：Android 5.0+（`minSdk 21`，`targetSdk 28`），仅使用局域网明文 HTTP
 - 使用：打开 App → 在「设备」页填写运行 X-plore 的设备 IP 与端口（默认 `1111`），或点右上角放大镜扫描同网段 → 连接成功后进入「文件」页
 
+## 服务端 X-plore 版本（重要）
+
+本客户端是直接调用 X-plore 内置「WiFi 文件共享」的私有 HTTP+JSON 协议实现的，**协议细节随 X-plore 版本可能变化**。当前开发、联调与验证均基于电视/盒子上实际运行的这一版本，仓库已一并附带该版本安装包，**建议服务端统一使用此版本**，避免安装其他版本后出现接口不兼容（列目录失败、新建/删除报错、上传异常等）。
+
+| 项目 | 值 |
+| --- | --- |
+| 文件 | [`server/x-plore-3.87.14.apk`](server/x-plore-3.87.14.apk) |
+| 应用名 | X-plore（Lonely Cat Games） |
+| 包名 | `com.lonelycatgames.Xplore` |
+| versionName / versionCode | `3.87.14` / `38714` |
+| minSdk / targetSdk | 15 / 23 |
+| 大小 | 5,120,207 字节（约 4.9 MB） |
+| SHA-256 | `bbbf21bc43f1469140330277da4b12eb72fdc20ff655c606713f0c6c7719ef69` |
+
+安装与校验：
+
+```bash
+# 校验安装包与电视上运行的版本一致
+sha256sum server/x-plore-3.87.14.apk
+# 通过 adb 安装/覆盖安装到电视盒子
+adb install -r server/x-plore-3.87.14.apk
+```
+
+也可以把 APK 拷到电视上用文件管理器安装。安装后在 X-plore 菜单中开启「WiFi 文件共享 / 无线文件服务」，默认端口 `1111`；如需访问密码，在手机端设备配置里填写相同密码即可（客户端会自动按 X-plore 规则计算 `pass` 参数）。
+
+> 注意：若电视上已安装其他版本且不想覆盖，也可以保留，但客户端功能（尤其「新建文件夹」「删除」「上传」「音频试听」）不保证兼容；遇到异常请先核对服务端版本是否为本仓库附带的 `3.87.14`。
+
 ## 构建
 
 环境：JDK 17、Gradle 8.7（已带 Wrapper）、Android SDK 34（`compileSdk 34`，AGP 8.5.2，Kotlin 1.9.20，Compose BOM 2024.06.00）
@@ -83,7 +110,8 @@ app/src/main/java/com/xplore/mobile/
 ├── Prefs.kt             设备配置持久化（SharedPreferences）
 └── App.kt               Application
 docs/                    技术方案报告、UI 原型、截图
-apk/                     预编译 Debug APK
+apk/                     预编译 Debug APK（手机客户端）
+server/                  电视端 X-plore 服务端 APK（3.87.14，推荐与客户端配套使用）
 ```
 
 ## 已知说明
@@ -91,4 +119,4 @@ apk/                     预编译 Debug APK
 - 局域网扫描只覆盖常见私网网段：`192.168.0.0/16`、`10.0.0.0/8`、`172.16.0.0/12`（大网段按本机所在 `/24` 扫描），默认端口 `1111`，会同时尝试已保存设备的端口
 - X-plore 的 `list_root` 在设备休眠/刚唤醒时偶尔需要 3~4 秒返回，扫描探测已放宽读超时
 - 暂不支持图片预览、文本编辑与文件夹下载（与需求范围一致）
-- 不同 X-plore 版本对 `new_dir` / `delete` / 上传的响应可能略有差异，已在 `rockchip` 设备（X-plore WiFi 共享）上验证
+- 客户端仅针对 `server/x-plore-3.87.14.apk`（`com.lonelycatgames.Xplore` 3.87.14）的协议实现并验证；其他 X-plore 版本对 `new_dir` / `delete` / 上传 / `file` 的响应可能略有差异，如更换服务端版本请先做兼容性验证

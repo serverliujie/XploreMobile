@@ -30,7 +30,7 @@ Kotlin + Jetpack Compose + OkHttp，直连 X-plore 的私有 HTTP+JSON 接口，
 ## 下载安装
 
 - 仓库内已附带编译好的 Debug APK：[`apk/xplore-mobile-1.0-debug.apk`](apk/xplore-mobile-1.0-debug.apk)
-- 也可以在 [Releases](../../releases) 页下载
+- 也可以在 [Releases](https://github.com/serverliujie/XploreMobile/releases) 页下载
 - 系统要求：Android 5.0+（`minSdk 21`，`targetSdk 28`），仅使用局域网明文 HTTP
 - 使用：打开 App → 在「设备」页填写运行 X-plore 的设备 IP 与端口（默认 `1111`），或点右上角放大镜扫描同网段 → 连接成功后进入「文件」页
 
